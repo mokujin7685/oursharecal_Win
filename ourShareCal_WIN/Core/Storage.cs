@@ -96,6 +96,8 @@ public class AppSettings
     public bool GreetingHeader { get; set; } = true;
     public string SummaryRange { get; set; } = "day";
     public bool AutoLogin { get; set; } = true;
+    /// <summary>'오늘 하루 보지 않기' 누른 날</summary>
+    public string? TodayToastHiddenOn { get; set; }
 
     static AppSettings Load()
     {

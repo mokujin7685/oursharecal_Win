@@ -125,7 +125,7 @@ public static class ThemeManager
     /// <summary>지금 맞는 테마를 계산해 바뀌었으면 적용 (force: 같아도 다시 그림)</summary>
     public static void Apply(bool force = false)
     {
-        var next = Palette.Of(Resolve(AppSettings.Current.Theme));
+        var next = Palette.Of(Resolve(Environment.GetEnvironmentVariable("OURSHARECAL_THEME") ?? AppSettings.Current.Theme));
         if (!force && next == Current && applied) return;
         applied = true;
         Current = next;

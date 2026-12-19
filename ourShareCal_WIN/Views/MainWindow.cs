@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using ourShareCal_WIN.Core;
 using ourShareCal_WIN.Ui;
@@ -86,6 +87,7 @@ public class MainWindow : Window
         Loaded += async (_, _) =>
         {
             await LoadRange();
+            TodayToast();
             weather = await Weather.GetAsync();
             RenderBento();
             DebugOpen(Environment.GetEnvironmentVariable("OURSHARECAL_DEBUG_OPEN"));
@@ -93,6 +95,50 @@ public class MainWindow : Window
     }
 
     void OnDataChanged() => _ = LoadRange();
+
+    /// <summary>처음 열 때 오늘 남은 일정 알림 (웹 TodayToast.web.js): 오른쪽 위, '보기' / '오늘 하루 보지 않기'</summary>
+    void TodayToast()
+    {
+        var today = DateUtil.Today;
+        if (AppSettings.Current.TodayToastHiddenOn == today) return;
+        var now = DateTime.Now.ToString("HH:mm");
+        var left = Session.Visible(events)
+            .Where(e => string.CompareOrdinal(e.StartDate, today) <= 0 && string.CompareOrdinal(e.EndDate, today) >= 0)
+            .Where(e => e.AllDay || e.EndDate != today || string.CompareOrdinal(e.EndTime ?? e.StartTime ?? "23:59", now) >= 0)
+            .OrderByDescending(e => e.AllDay).ThenBy(e => e.StartTime ?? "", StringComparer.Ordinal).ToList();
+        if (left.Count == 0) return;
+        var p = ThemeManager.Current;
+        var lines = K.Col(4);
+        foreach (var e in left.Take(4))
+            lines.Children.Add(K.Line(K.T(e.AllDay ? "종일" : string.CompareOrdinal(e.StartDate, today) < 0 ? "전날부터" : e.StartTime ?? "", 12.5, p.MutedFg, FontWeights.SemiBold).M(0, 0, 10, 0),
+                K.Row(6, K.Dot(Palette.C(e.DisplayColor), 7), K.T(e.Label, 13.5, p.Fg, maxLines: 1))));
+        if (left.Count > 4) lines.Children.Add(K.Muted($"외 {left.Count - 4}건", 12));
+        Border? toast = null;
+        void Close() { if (toast != null) root.Children.Remove(toast); }
+        var body = K.Col(10,
+            K.Line(K.I("CalendarDays", 18, p.Primary).M(0, 0, 8, 0), K.T($"오늘 남은 일정 {left.Count}건", 15, p.Fg, FontWeights.Bold), K.IconButton("X", Close, "닫기", 28, 14)),
+            lines,
+            K.Row(8, K.Button("보기", () => { Close(); Nav.OpenDay(today); }, "pastel", null, 32, 13),
+                K.Button("오늘 하루 보지 않기", () => { Close(); AppSettings.Current.TodayToastHiddenOn = today; AppSettings.Current.Save(); }, "ghost", null, 32, 13)));
+        toast = new Border
+        {
+            Child = body,
+            Width = 340,
+            Padding = new Thickness(16, 14, 12, 14),
+            Background = Palette.B(p.Tile),
+            BorderBrush = Palette.B(p.Border),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(16),
+            Effect = K.Shadow(0.18, 24, 6),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 24, 24, 0),
+        };
+        root.Children.Add(toast.Enter(24, 300));
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
+        t.Tick += (_, _) => { t.Stop(); if (!toast.IsMouseOver) Close(); };
+        t.Start();
+    }
 
     /// <summary>개발용: 화면 바로 열기 (OURSHARECAL_DEBUG_OPEN=chat|noti|settings:page|new|search|day|quick)</summary>
     void DebugOpen(string? what)
@@ -246,7 +292,12 @@ public class MainWindow : Window
             K.T($"{weather.Label} · 최고 {weather.Max}° 최저 {weather.Min}°", 13, sub, FontWeights.Medium));
         bottom.VerticalAlignment = VerticalAlignment.Bottom;
         dock.Children.Add(bottom);
-        var card = new Border { Child = dock, Background = brush, CornerRadius = new CornerRadius(24), Padding = new Thickness(20, 16, 20, 16), ClipToBounds = true };
+        var layer = new Grid();
+        layer.Children.Add(Scene(weather.Kind));
+        dock.Margin = new Thickness(20, 16, 20, 16);
+        layer.Children.Add(dock);
+        var card = new Border { Child = layer, Background = brush, CornerRadius = new CornerRadius(24), ClipToBounds = true };
+        layer.SizeChanged += (_, e) => layer.Clip = new RectangleGeometry(new Rect(e.NewSize), 24, 24);
         return card;
     }
 
@@ -286,6 +337,83 @@ public class MainWindow : Window
             lastMinute = m;
             if (now.Minute % 20 == 0 && now.Second < 2) _ = RefreshWeather();
         }
+    }
+
+    /// <summary>움직이는 날씨 (웹 WeatherScene): 비 = 빗줄기, 눈 = 눈송이, 뇌우 = 빗줄기 + 번쩍, 밤 = 반짝이는 별</summary>
+    static Canvas Scene(string kind)
+    {
+        var c = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
+        var rnd = new Random(kind.GetHashCode());
+        void Fall(Shape sh, double x, double fromY, double toY, double seconds, double delay, double drift = 0)
+        {
+            Canvas.SetLeft(sh, x);
+            var tt = new TranslateTransform(0, fromY);
+            sh.RenderTransform = tt;
+            c.Children.Add(sh);
+            var y = new System.Windows.Media.Animation.DoubleAnimation(fromY, toY, TimeSpan.FromSeconds(seconds)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(delay) };
+            tt.BeginAnimation(TranslateTransform.YProperty, y);
+            if (drift != 0)
+                tt.BeginAnimation(TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(0, drift, TimeSpan.FromSeconds(seconds)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(delay) });
+        }
+        switch (kind)
+        {
+            case "rain":
+            case "storm":
+                for (int i = 0; i < 28; i++)
+                    Fall(new Line { X1 = 0, Y1 = 0, X2 = -3, Y2 = 12, Stroke = new SolidColorBrush(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF)), StrokeThickness = 1.4, StrokeEndLineCap = PenLineCap.Round },
+                        rnd.NextDouble() * 360, -20, 200, 0.6 + rnd.NextDouble() * 0.4, rnd.NextDouble() * 1.2, -12);
+                if (kind == "storm")
+                {
+                    var flash = new Border { Background = Brushes.White, Width = 2000, Height = 400, Opacity = 0 };
+                    c.Children.Add(flash);
+                    var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, Duration = TimeSpan.FromSeconds(6) };
+                    a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(4.6)));
+                    a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0.35, TimeSpan.FromSeconds(4.7)));
+                    a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(4.9)));
+                    a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0.25, TimeSpan.FromSeconds(5.0)));
+                    a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(5.3)));
+                    flash.BeginAnimation(OpacityProperty, a);
+                }
+                break;
+            case "snow":
+                for (int i = 0; i < 26; i++)
+                {
+                    var r = 2 + rnd.NextDouble() * 3;
+                    Fall(new Ellipse { Width = r, Height = r, Fill = new SolidColorBrush(Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF)) },
+                        rnd.NextDouble() * 360, -10, 200, 4 + rnd.NextDouble() * 4, rnd.NextDouble() * 6, rnd.NextDouble() * 30 - 15);
+                }
+                break;
+            case "night":
+                for (int i = 0; i < 18; i++)
+                {
+                    var r = 1.5 + rnd.NextDouble() * 1.5;
+                    var star = new Ellipse { Width = r, Height = r, Fill = Brushes.White };
+                    Canvas.SetLeft(star, rnd.NextDouble() * 360);
+                    Canvas.SetTop(star, rnd.NextDouble() * 160);
+                    star.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.2, 0.9, TimeSpan.FromSeconds(1.5 + rnd.NextDouble() * 2)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(rnd.NextDouble() * 2) });
+                    c.Children.Add(star);
+                }
+                break;
+            case "cloud":
+                for (int i = 0; i < 3; i++)
+                {
+                    var cloud = new Ellipse { Width = 120 + i * 40, Height = 40 + i * 10, Fill = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)) };
+                    Canvas.SetTop(cloud, 20 + i * 45);
+                    var tt = new TranslateTransform();
+                    cloud.RenderTransform = tt;
+                    c.Children.Add(cloud);
+                    tt.BeginAnimation(TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(-200, 400, TimeSpan.FromSeconds(30 + i * 10)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(-i * 9) });
+                }
+                break;
+            case "sun":
+                var glow = new Ellipse { Width = 160, Height = 160, Fill = new RadialGradientBrush(Color.FromArgb(0x70, 0xFF, 0xF3, 0xB0), Color.FromArgb(0, 0xFF, 0xF3, 0xB0)) };
+                Canvas.SetLeft(glow, 230);
+                Canvas.SetTop(glow, -50);
+                glow.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.6, 1, TimeSpan.FromSeconds(3)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+                c.Children.Add(glow);
+                break;
+        }
+        return c;
     }
 
     async Task RefreshWeather() { weather = await Weather.GetAsync(); RenderBento(); }
