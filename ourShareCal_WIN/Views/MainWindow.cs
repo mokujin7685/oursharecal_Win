@@ -96,6 +96,17 @@ public class MainWindow : Window
 
     void OnDataChanged() => _ = LoadRange();
 
+    /// <summary>다시 짤 때 재사용하는 칸을 예전 부모에서 떼어 낸다 (안 떼면 WPF 가 예외)</summary>
+    static void Detach(FrameworkElement e)
+    {
+        switch (e.Parent)
+        {
+            case Panel p: p.Children.Remove(e); break;
+            case Decorator d: d.Child = null; break;
+            case ContentControl c: c.Content = null; break;
+        }
+    }
+
     /// <summary>처음 열 때 오늘 남은 일정 알림 (웹 TodayToast.web.js): 오른쪽 위, '보기' / '오늘 하루 보지 않기'</summary>
     void TodayToast()
     {
@@ -159,6 +170,7 @@ public class MainWindow : Window
             case "search": SearchDialog.Show(); break;
             case "day": Nav.OpenDay(grid.Selected); break;
             case "event": if (events.FirstOrDefault() is { } e) Nav.OpenEvent(e, e.StartDate); break;
+            case "collapse": AppSettings.Current.PanelCollapsed = !AppSettings.Current.PanelCollapsed; Session.NotifySettingsChanged(); break;
             case "login": Hide(); new LoginWindow().Show(); break;
             case "month": MonthPicker.Show(grid.FocusMonth, (y, m) => grid.ShowMonth(y, m)); break;
         }
@@ -184,6 +196,8 @@ public class MainWindow : Window
         bento.Height = 176;
         bento.Margin = new Thickness(0, 0, 0, 12);
         DockPanel.SetDock(bento, Dock.Top);
+        Detach(bento);
+        Detach(calendarTile);
         main.Children.Add(bento);
         main.Children.Add(calendarTile);
         RenderBento();
@@ -191,7 +205,7 @@ public class MainWindow : Window
 
         panel ??= new SidePanel();
         panel.Rebuild();
-        panelHost.Child = panel;
+        if (panelHost.Child != panel) { Detach(panel); panelHost.Child = panel; }
         panelHost.Margin = new Thickness(left ? 16 : 0, 16, left ? 0 : 16, 16);
 
         var splitter = new Thumb { Width = 8, Cursor = Cursors.SizeWE, Opacity = 0, Visibility = s.PanelCollapsed ? Visibility.Collapsed : Visibility.Visible };
@@ -428,6 +442,7 @@ public class MainWindow : Window
         var dock = new DockPanel();
         RenderCalendarHeader();
         DockPanel.SetDock(calHeader, Dock.Top);
+        Detach(calHeader);
         dock.Children.Add(calHeader);
         var groups = GroupBar(p);
         DockPanel.SetDock(groups, Dock.Top);

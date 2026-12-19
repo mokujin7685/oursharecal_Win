@@ -28,6 +28,7 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += (_, ex) =>
         {
+            try { File.AppendAllText(Path.Combine(AppInfo.DataDir, "error.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex.Exception}" + Environment.NewLine + Environment.NewLine); } catch (IOException) { }
             MessageBox.Show(ex.Exception.Message, AppInfo.DisplayName, MessageBoxButton.OK, MessageBoxImage.Warning);
             ex.Handled = true;
         };
