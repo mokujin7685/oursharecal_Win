@@ -304,13 +304,25 @@ public class CalendarGrid : Grid
     /// <summary>고른 날: 숫자 왼쪽 위 강조선 세 줄 깜박임 (라이트 진한 빨강 / 다크 밝은 노랑)</summary>
     static UIElement Burst(Palette p)
     {
+        // 웹 TapBurst 와 같은 세 줄 (viewBox 13×13), 크기는 22px 로 키움
+        const double size = 22;
         var color = Palette.B(p.IsDark ? Palette.C("#FDE047") : Palette.C("#DC2626"));
-        var c = new Canvas { Width = 10, Height = 10, Margin = new Thickness(-8, -6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
-        foreach (var (x1, y1, x2, y2) in new[] { (5.0, 1.0, 6.0, 4.0), (1.0, 5.0, 4.0, 6.0), (2.0, 2.0, 4.2, 4.2) })
-            c.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = color, StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+        var c = new Canvas { Width = 13, Height = 13 };
+        foreach (var (x1, y1, x2, y2, w) in new[] { (1.0, 7.5, 5.5, 9.0, 1.9), (3.0, 2.5, 7.0, 6.5, 2.0), (8.5, 1.0, 9.5, 5.5, 2.0) })
+            c.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = color, StrokeThickness = w, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+        var box = new Viewbox
+        {
+            Child = c,
+            Width = size,
+            Height = size,
+            Margin = new Thickness(-size + 1, -5, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            IsHitTestVisible = false,
+        };
         var anim = new DoubleAnimation(1, 0.15, TimeSpan.FromMilliseconds(450)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-        c.BeginAnimation(OpacityProperty, anim);
-        return c;
+        box.BeginAnimation(OpacityProperty, anim);
+        return box;
     }
 
     FrameworkElement Bar(WeekSegment s, Palette p)
