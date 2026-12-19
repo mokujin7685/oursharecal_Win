@@ -31,6 +31,17 @@ public partial class MainWindow
 
         await Task.Delay(2500);
 
+        await Step("글꼴 Pretendard 확인", () => Do(() =>
+        {
+            foreach (var w in new[] { FontWeights.Normal, FontWeights.Medium, FontWeights.SemiBold, FontWeights.Bold, FontWeights.ExtraBold })
+            {
+                if (!new Typeface(K.Font, FontStyles.Normal, w, FontStretches.Normal).TryGetGlyphTypeface(out var g) || !g.FontUri.ToString().Contains("Pretendard"))
+                    throw new Exception($"{w}: Pretendard 가 아님 ({g?.FontUri})");
+                if (!g.CharacterToGlyphMap.ContainsKey('한')) throw new Exception($"{w}: 한글 글자 없음");
+                File.AppendAllText(log, $"     {w} → {Path.GetFileName(g.FontUri.LocalPath)}{g.FontUri.Fragment}\n");
+            }
+        }));
+
         var theme = AppSettings.Current.Theme;
         await Step("테마 바꾸기 1", () => Do(ThemeManager.Toggle));
         await Step("테마 바꾸기 2", () => Do(ThemeManager.Toggle));

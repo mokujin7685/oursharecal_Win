@@ -1,4 +1,4 @@
-﻿param([string]$Out, [string]$Title = "우리 공유 달력")
+﻿param([string]$Out, [string]$Title = "우리 공유 달력", [int]$ProcId = 0)
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -9,7 +9,7 @@ public class W { [DllImport("user32.dll")] public static extern bool GetWindowRe
 [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
 public struct RECT { public int L, T, R, B; } }
 "@
-$p = Get-Process OurShareCal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+$p = $(if ($ProcId) { Get-Process -Id $ProcId } else { Get-Process OurShareCal -ErrorAction SilentlyContinue }) | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $p) { "no window"; exit 1 }
 [W]::SetProcessDPIAware() | Out-Null
 $h = $p.MainWindowHandle

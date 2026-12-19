@@ -48,7 +48,8 @@ public partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = Application.Current.MainWindow?.Icon ?? new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/app.ico"));
         UseLayoutRounding = true;
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        // 글자: 픽셀에 맞추지 않고(Ideal) 부드럽게. Display 는 Pretendard 가 계단처럼 깨져 보인다
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
 
         root.Children.Add(layout);
         root.Children.Add(overlay);

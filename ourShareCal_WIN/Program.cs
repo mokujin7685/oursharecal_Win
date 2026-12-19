@@ -17,8 +17,10 @@ public static class Program
             .OnBeforeUninstallFastCallback(_ => AutoStart.Set(false))
             .Run();
 
-        using var mutex = new Mutex(true, MutexName, out var first);
-        if (!first)
+        // 개발용(OURSHARECAL_DEBUG_OPEN)으로 띄울 때는 설치된 앱이 켜져 있어도 따로 뜬다
+        var dev = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OURSHARECAL_DEBUG_OPEN"));
+        using var mutex = new Mutex(true, dev ? MutexName + ".Dev" : MutexName, out var first);
+        if (!first && !dev)
         {
             // 이미 실행 중 → 그 창을 띄우고 끝낸다
             try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch (WaitHandleCannotBeOpenedException) { }
