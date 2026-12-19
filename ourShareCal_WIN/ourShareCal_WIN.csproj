@@ -18,6 +18,9 @@
     <Company>OurShareCal</Company>
     <!-- 배포 버전: build/release.ps1 이 -p:Version=... 으로 넘긴다 -->
     <Version>1.0.0</Version>
+    <!-- .NET 9+ 는 exe 에 CET(하드웨어 스택 보호)를 켜는데, 일부 Windows 10 에서는 시작하자마자
+         런타임이 0x80131506 으로 죽는다 (설치 직후 'Unknown Hard Error'). 그래서 끈다 -->
+    <CETCompat>false</CETCompat>
   </PropertyGroup>
 
   <ItemGroup>
