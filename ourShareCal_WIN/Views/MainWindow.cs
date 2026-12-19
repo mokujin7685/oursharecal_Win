@@ -88,10 +88,35 @@ public class MainWindow : Window
             await LoadRange();
             weather = await Weather.GetAsync();
             RenderBento();
+            DebugOpen(Environment.GetEnvironmentVariable("OURSHARECAL_DEBUG_OPEN"));
         };
     }
 
     void OnDataChanged() => _ = LoadRange();
+
+    /// <summary>개발용: 화면 바로 열기 (OURSHARECAL_DEBUG_OPEN=chat|noti|settings:page|new|search|day|quick)</summary>
+    void DebugOpen(string? what)
+    {
+        if (string.IsNullOrEmpty(what)) return;
+        var parts = what.Split(':');
+        switch (parts[0])
+        {
+            case "chat": AppSettings.Current.PanelTab = "chat"; panel?.Rebuild(); break;
+            case "room":
+                AppSettings.Current.PanelTab = "chat";
+                panel?.Rebuild();
+                _ = Task.Run(async () => { await Task.Delay(2500); }).ContinueWith(_ => { if (ChatStore.Rooms.FirstOrDefault() is { } r) panel?.OpenRoom(r.Id); }, TaskScheduler.FromCurrentSynchronizationContext());
+                break;
+            case "noti": AppSettings.Current.PanelTab = "noti"; panel?.Rebuild(); break;
+            case "settings": Nav.Settings(parts.Length > 1 ? parts[1] : null); break;
+            case "new": Nav.NewEvent(grid.Selected); break;
+            case "search": SearchDialog.Show(); break;
+            case "day": Nav.OpenDay(grid.Selected); break;
+            case "event": if (events.FirstOrDefault() is { } e) Nav.OpenEvent(e, e.StartDate); break;
+            case "login": Hide(); new LoginWindow().Show(); break;
+            case "month": MonthPicker.Show(grid.FocusMonth, (y, m) => grid.ShowMonth(y, m)); break;
+        }
+    }
     void OnSettingsChanged() { Build(); _ = LoadRange(); }
     void OnThemeChanged() => Build();
 

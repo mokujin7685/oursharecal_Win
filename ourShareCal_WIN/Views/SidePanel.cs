@@ -46,6 +46,12 @@ public class SidePanel : Border
 
     public void SetUnread(int n) { unread = n; RenderTabs(); }
 
+    public void OpenRoom(long id)
+    {
+        if (S.PanelTab != "chat") SetTab("chat");
+        chat?.Open(id);
+    }
+
     void SetTab(string tab)
     {
         S.PanelTab = tab;

@@ -88,7 +88,7 @@ public static class Session
     {
         if (r.Token == null || r.User == null) throw new ApiException(0, "ERROR", "로그인 응답이 올바르지 않습니다.");
         Api.Token = r.Token;
-        TokenStore.Save(r.Token);
+        if (AppSettings.Current.AutoLogin) TokenStore.Save(r.Token); else TokenStore.Clear();
         User = r.User;
         DataCache.Put("me", User);
         await RefreshMetaAsync();

@@ -11,7 +11,7 @@ const f = (v) => Number(v);
 
 function toPath([tag, a]) {
 	switch (tag) {
-		case 'path': return a.d;
+		case 'path': return fixPath(a.d);
 		case 'circle': { const [cx, cy, r] = [f(a.cx), f(a.cy), f(a.r)]; return `M${cx - r},${cy}A${r},${r} 0 1 0 ${cx + r},${cy}A${r},${r} 0 1 0 ${cx - r},${cy}Z`; }
 		case 'ellipse': { const [cx, cy, rx, ry] = [f(a.cx), f(a.cy), f(a.rx), f(a.ry)]; return `M${cx - rx},${cy}A${rx},${ry} 0 1 0 ${cx + rx},${cy}A${rx},${ry} 0 1 0 ${cx - rx},${cy}Z`; }
 		case 'line': return `M${a.x1},${a.y1}L${a.x2},${a.y2}`;
@@ -61,3 +61,28 @@ ${out.join('\n')}
 `;
 writeFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '../ourShareCal_WIN/Ui/Icons.g.cs'), cs);
 console.log('icons', out.length);
+
+// 각 path 의 첫 'm' 은 SVG 에서 절대 좌표 → 이어 붙이면 상대가 되므로 'M' 으로.
+// 붙여 쓴 호 플래그(a2 2 0 00-2-2)는 WPF 가 못 읽으므로 띄운다.
+function fixPath(d) {
+	d = d.trim().replace(/^m\s*(-?(?:\d+\.?\d*|\.\d+))[\s,]*(-?(?:\d+\.?\d*|\.\d+))\s*(.*)$/s, (_, x, y, rest) => `M${x} ${y} ${/^[-.\d]/.test(rest) ? 'l' : ''}${rest}`);
+	return d.replace(/([aA])([^a-zA-Z]+)/g, (_, cmd, args) => {
+		const nums = [];
+		const re = /-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g;
+		let i = 0, m;
+		// 인자 7개마다 4·5번째는 플래그(0/1 한 글자)
+		const src = args.replace(/,/g, ' ');
+		let pos = 0;
+		while (pos < src.length) {
+			while (pos < src.length && src[pos] === ' ') pos++;
+			if (pos >= src.length) break;
+			const k = i % 7;
+			if (k === 3 || k === 4) { nums.push(src[pos]); pos++; i++; continue; }
+			re.lastIndex = pos;
+			m = re.exec(src);
+			if (!m || m.index !== pos) break;
+			nums.push(m[0]); pos = re.lastIndex; i++;
+		}
+		return cmd + nums.join(' ') + ' ';
+	});
+}

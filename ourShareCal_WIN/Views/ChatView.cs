@@ -248,7 +248,16 @@ public class ChatRoomView : DockPanel
             var dk = ChatStore.Local(m.CreatedAt).ToString("yyyyMMdd");
             if (dk != lastDay)
             {
-                var sep = K.Line(new Border { Height = 1, Width = 60, Background = Palette.B(p.Border) }, K.Muted(ChatStore.DayLabel(m.CreatedAt), 12).Center(), new Border { Height = 1, Width = 60, Background = Palette.B(p.Border) });
+                var sep = new Grid();
+                sep.ColumnDefinitions.Add(new ColumnDefinition());
+                sep.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                sep.ColumnDefinitions.Add(new ColumnDefinition());
+                var l1 = new Border { Height = 1, Background = Palette.B(p.Border), VerticalAlignment = VerticalAlignment.Center };
+                var l2 = new Border { Height = 1, Background = Palette.B(p.Border), VerticalAlignment = VerticalAlignment.Center };
+                var lbl = K.Muted(ChatStore.DayLabel(m.CreatedAt), 12).M(12, 0, 12, 0);
+                Grid.SetColumn(lbl, 1);
+                Grid.SetColumn(l2, 2);
+                sep.Children.Add(l1); sep.Children.Add(lbl); sep.Children.Add(l2);
                 list.Children.Add(sep.M(0, 12, 0, 12));
                 lastDay = dk;
             }
