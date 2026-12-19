@@ -10,8 +10,16 @@ public static class AppInfo
 {
     public const string AppId = "OurShareCal";
     public const string DisplayName = "우리 공유 캘린더";
-    public static string Version { get; } =
-        Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "1.0.0";
+    /// <summary>화면에 보이는 버전 = 웹과 같은 1.YY.MM.DD (패키지 버전 1.YY.MMDDNN 에서 같은 날 배포 번호 NN 을 뺀 것)</summary>
+    public static string Version { get; } = Display(
+        Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "1.0.0");
+
+    /// <summary>"1.26.121901" → "1.26.12.19". 그 형식이 아니면 그대로</summary>
+    public static string Display(string? v)
+    {
+        var p = (v ?? "").Split('.');
+        return p.Length == 3 && p[2].Length == 6 && p[2].All(char.IsDigit) ? $"{p[0]}.{p[1]}.{p[2][..2]}.{p[2][2..4]}" : v ?? "";
+    }
 
     /// <summary>%LocalAppData%\OurShareCal\data (Velopack 이 설치 폴더를 바꿔도 남는 곳)</summary>
     public static string DataDir { get; } = Directory.CreateDirectory(

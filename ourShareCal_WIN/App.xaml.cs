@@ -241,7 +241,7 @@ public partial class App : Application
             return;
         }
         updateAsked = true;
-        var r = MessageBox.Show($"새 버전 {version} 이(가) 나왔습니다. (지금 {AppInfo.Version})\n\n지금 업데이트하고 다시 시작할까요?\n'아니요'를 누르면 앱을 끌 때 적용됩니다.",
+        var r = MessageBox.Show($"새 버전 {AppInfo.Display(version?.ToString())} 이(가) 나왔습니다. (지금 {AppInfo.Version})\n\n지금 업데이트하고 다시 시작할까요?\n'아니요'를 누르면 앱을 끌 때 적용됩니다.",
             "앱 업데이트", MessageBoxButton.YesNo, MessageBoxImage.Information);
         try
         {

@@ -37,8 +37,9 @@ dotnet run --project ourShareCal_WIN
 
 ## 배포
 ```
-.\build\release.ps1 -Version 1.0.1            # 빌드 → 패키징 → R2 업로드
-.\build\release.ps1 -Version 1.0.1 -NoUpload  # 패키징만 (build\releases)
+.\build\release.ps1            # 웹 패치노트 버전(1.YY.MM.DD)으로 빌드 → 패키징 → R2 업로드
+.\build\release.ps1 -NoUpload  # 패키징만 (build\releases)
+# 버전은 웹과 같다. 패키지는 1.YY.MMDDNN (NN = 같은 날 배포 번호), 앱 화면엔 1.YY.MM.DD
 ```
 - 결과: `OurShareCal-win-Setup.exe`(설치 파일), `OurShareCal-<ver>-full/delta.nupkg`, `releases.win.json` → R2 `calendar-app-releases/windows/`
 - 서버(`routes/app.js`): `GET /app/windows/latest` · `/app/windows/download`(Setup.exe) · `/app/windows/:file`(업데이트 피드)

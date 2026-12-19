@@ -7,13 +7,16 @@
   .\build\release.ps1 -Version 1.0.1 -NoUpload     # 패키징만 (build\releases 에 결과)
 
 .NOTES
-  - 버전은 SemVer(1.2.3). 이전보다 커야 앱이 업데이트로 인식한다.
+  - 버전은 웹과 같다: 웹 patchNotes.js 맨 위 버전(1.YY.MM.DD). 먼저 tools/gen-content.mjs 로 패치노트·사용설명서도 웹과 맞춘다.
+    Velopack 은 세 자리 SemVer 만 받아서 1.YY.MMDDNN 으로 묶는다 (NN = 같은 날 몇 번째 배포, 00부터).
+    앱 화면에는 NN 을 뺀 1.YY.MM.DD 로 보인다 (AppInfo.Display).
   - 업로드는 schedule-sharing-app\server\calendar-back 의 wrangler 로그인 정보를 쓴다 (Android 배포와 같음).
   - R2 버킷 calendar-app-releases 의 windows/ 아래에 올라가고, 서버가 /app/windows/* 로 내려준다.
   - releases.win.json 을 마지막에 올려서, 업로드 중에 앱이 반쯤 올라간 버전을 받지 않게 한다.
 #>
 param(
-    [Parameter(Mandatory = $true)][string]$Version,
+    [string]$Version,
+    [string]$Front = 'W:\WorkSpace\3.Source\Schedule_Sharing\schedule-sharing-app\client\calendar-front',
     [string]$Backend = 'W:\WorkSpace\3.Source\Schedule_Sharing\schedule-sharing-app\server\calendar-back',
     [string]$FeedUrl = 'https://calendar-back.hoonserverless.workers.dev/app/windows',
     [switch]$NoUpload
@@ -25,6 +28,21 @@ $publish = Join-Path $PSScriptRoot 'publish'
 $releases = Join-Path $PSScriptRoot 'releases'
 $bucket = 'calendar-app-releases'
 
+# 0) 웹 내용(패치노트·사용설명서·인사말) 가져오고 버전 정하기
+node (Join-Path $root 'tools\gen-content.mjs') $Front
+if ($LASTEXITCODE -ne 0) { throw '웹 내용 가져오기 실패' }
+if (-not $Version) {
+    $web = (Get-Content (Join-Path $root 'ourShareCal_WIN\Assets\content.json') -Raw -Encoding UTF8 | ConvertFrom-Json).patchNotes[0].version
+    if ($web -notmatch '^(\d+)\.(\d+)\.(\d\d)\.(\d\d)$') { throw "웹 버전 형식이 1.YY.MM.DD 가 아닙니다: $web" }
+    $base = "$($Matches[1]).$($Matches[2]).$($Matches[3])$($Matches[4])"
+    # 같은 날 이미 낸 번호 다음 (서버 피드 + 이 PC 기록)
+    $done = @()
+    try { $done += (Invoke-RestMethod "$FeedUrl/releases.win.json").Assets.Version } catch { }
+    $done += Get-ChildItem $releases -Filter 'OurShareCal-*-full.nupkg' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name -replace '^OurShareCal-(.+)-full\.nupkg$', '$1' }
+    $n = ($done | Where-Object { $_ -like "${base}??" } | ForEach-Object { [int]$_.Substring($_.Length - 2) } | Measure-Object -Maximum).Maximum
+    $Version = '{0}{1:00}' -f $base, $(if ($null -eq $n) { 0 } else { $n + 1 })
+    Write-Host "[버전] 웹 $web → 패키지 $Version"
+}
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "버전은 1.2.3 형식이어야 합니다: $Version" }
 
 # 1) vpk (Velopack CLI)
