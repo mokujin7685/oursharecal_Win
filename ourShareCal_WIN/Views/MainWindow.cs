@@ -15,7 +15,7 @@ namespace ourShareCal_WIN.Views;
 /// PC 메인 화면 (웹 app/(tabs)/main.js):
 ///   왼쪽 = 위쪽 벤토 3칸(인사 · 날씨 · 오늘) + 달력 칸, 오른쪽(또는 왼쪽) = 패널(Summary · 대화 · 알림, 접으면 56px 레일)
 /// </summary>
-public class MainWindow : Window
+public partial class MainWindow : Window
 {
     public static MainWindow? Instance { get; private set; }
 
@@ -96,17 +96,6 @@ public class MainWindow : Window
 
     void OnDataChanged() => _ = LoadRange();
 
-    /// <summary>다시 짤 때 재사용하는 칸을 예전 부모에서 떼어 낸다 (안 떼면 WPF 가 예외)</summary>
-    static void Detach(FrameworkElement e)
-    {
-        switch (e.Parent)
-        {
-            case Panel p: p.Children.Remove(e); break;
-            case Decorator d: d.Child = null; break;
-            case ContentControl c: c.Content = null; break;
-        }
-    }
-
     /// <summary>처음 열 때 오늘 남은 일정 알림 (웹 TodayToast.web.js): 오른쪽 위, '보기' / '오늘 하루 보지 않기'</summary>
     void TodayToast()
     {
@@ -172,6 +161,7 @@ public class MainWindow : Window
             case "event": if (events.FirstOrDefault() is { } e) Nav.OpenEvent(e, e.StartDate); break;
             case "collapse": AppSettings.Current.PanelCollapsed = !AppSettings.Current.PanelCollapsed; Session.NotifySettingsChanged(); break;
             case "login": Hide(); new LoginWindow().Show(); break;
+            case "selftest": _ = SelfTest(); break;
             case "month": MonthPicker.Show(grid.FocusMonth, (y, m) => grid.ShowMonth(y, m)); break;
         }
     }
@@ -196,8 +186,8 @@ public class MainWindow : Window
         bento.Height = 176;
         bento.Margin = new Thickness(0, 0, 0, 12);
         DockPanel.SetDock(bento, Dock.Top);
-        Detach(bento);
-        Detach(calendarTile);
+        K.Free(bento);
+        K.Free(calendarTile);
         main.Children.Add(bento);
         main.Children.Add(calendarTile);
         RenderBento();
@@ -205,7 +195,7 @@ public class MainWindow : Window
 
         panel ??= new SidePanel();
         panel.Rebuild();
-        if (panelHost.Child != panel) { Detach(panel); panelHost.Child = panel; }
+        if (panelHost.Child != panel) { K.Free(panel); panelHost.Child = panel; }
         panelHost.Margin = new Thickness(left ? 16 : 0, 16, left ? 0 : 16, 16);
 
         var splitter = new Thumb { Width = 8, Cursor = Cursors.SizeWE, Opacity = 0, Visibility = s.PanelCollapsed ? Visibility.Collapsed : Visibility.Visible };
@@ -442,13 +432,13 @@ public class MainWindow : Window
         var dock = new DockPanel();
         RenderCalendarHeader();
         DockPanel.SetDock(calHeader, Dock.Top);
-        Detach(calHeader);
+        K.Free(calHeader);
         dock.Children.Add(calHeader);
         var groups = GroupBar(p);
         DockPanel.SetDock(groups, Dock.Top);
         dock.Children.Add(groups);
         grid.Margin = new Thickness(0, 8, 0, 0);
-        if (grid.Parent is Panel old) old.Children.Remove(grid);
+        K.Free(grid);
         dock.Children.Add(grid);
         grid.Render();
         calendarTile.Child = dock;

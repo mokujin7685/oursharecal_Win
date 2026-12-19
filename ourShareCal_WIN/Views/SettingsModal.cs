@@ -28,14 +28,14 @@ public static class SettingsModal
         var g = new Grid { Height = 680 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
         g.ColumnDefinitions.Add(new ColumnDefinition());
-        if (left.Parent is Panel lp) lp.Children.Remove(left);
-        if (right.Parent is Panel rp) rp.Children.Remove(right);
+        K.Free(left);
+        K.Free(right);
         var leftBox = new Border { Child = left, Background = Palette.B(P.Surface), CornerRadius = new CornerRadius(24, 0, 0, 24), BorderBrush = Palette.B(P.Border), BorderThickness = new Thickness(0, 0, 1, 0) };
         g.Children.Add(leftBox);
         Grid.SetColumn(right, 1);
         g.Children.Add(right);
         modal = Modal.Show(g, 980, true, 720);
-        modal.Closed += () => { modal = null; if (left.Parent is Panel a) a.Children.Remove(left); if (right.Parent is Panel b) b.Children.Remove(right); };
+        modal.Closed += () => { modal = null; K.Free(left); K.Free(right); };
         Render();
     }
 
@@ -71,7 +71,7 @@ public static class SettingsModal
         head.Margin = new Thickness(28, 22, 18, 12);
         DockPanel.SetDock(head, Dock.Top);
         dock.Children.Add(head);
-        dock.Children.Add(K.Scroll(new Border { Child = body, Padding = new Thickness(28, 0, 28, 28) }));
+        dock.Children.Add(K.Scroll(new Border { Child = K.Free(body), Padding = new Thickness(28, 0, 28, 28) }));
         right.Content = dock.Enter(10);
     }
 

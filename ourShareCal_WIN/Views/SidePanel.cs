@@ -129,7 +129,7 @@ public class SidePanel : Border
         };
         if (S.PanelTab != "chat") ChatStore.OpenRoom(null);
         else chat!.Activate();
-        if (view.Parent is Decorator d0) d0.Child = null;
+        K.Free(view);
         content.Child = view.Enter(12);
     }
 

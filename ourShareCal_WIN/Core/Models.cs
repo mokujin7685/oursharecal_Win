@@ -230,5 +230,6 @@ public static class Json
         Converters = { new LenientBoolConverter() },
     };
 
-    public static readonly JsonSerializerOptions Pretty = new(Options) { WriteIndented = true };
+    /// <summary>이 PC 에 남기는 설정 파일용. 위젯 위치가 아직 없으면 NaN 이라 "NaN" 글자로 적고 읽는다</summary>
+    public static readonly JsonSerializerOptions Pretty = new(Options) { WriteIndented = true, NumberHandling = JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.AllowNamedFloatingPointLiterals };
 }

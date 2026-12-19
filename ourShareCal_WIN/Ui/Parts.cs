@@ -111,7 +111,7 @@ public sealed class Modal
         var p = ThemeManager.Current;
         Card = new Border
         {
-            Child = content,
+            Child = K.Free(content),
             Width = width,
             MaxHeight = maxHeight,
             Background = Palette.B(p.Tile),
@@ -199,11 +199,11 @@ public sealed class Modal
         dock.Children.Add(head);
         if (footer != null)
         {
-            var f = new Border { Child = footer, Padding = new Thickness(24, 12, 24, 20) };
+            var f = new Border { Child = K.Free(footer), Padding = new Thickness(24, 12, 24, 20) };
             DockPanel.SetDock(f, Dock.Bottom);
             dock.Children.Add(f);
         }
-        var inner = new Border { Child = body, Padding = new Thickness(24, 0, 24, footer == null ? 24 : 4) };
+        var inner = new Border { Child = K.Free(body), Padding = new Thickness(24, 0, 24, footer == null ? 24 : 4) };
         dock.Children.Add(scroll ? K.Scroll(inner) : inner);
         return dock;
     }

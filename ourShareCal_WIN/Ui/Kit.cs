@@ -18,6 +18,8 @@ public class Clickable : Border
     public double HoverOpacity { get; set; } = 1;
     public event Action? Click;
     public event Action? RightClick;
+    /// <summary>코드에서 누르기 (자체 점검용)</summary>
+    public void PerformClick() => Click?.Invoke();
     bool down;
 
     public Clickable()
@@ -120,6 +122,27 @@ public static class K
 
     // ------------------------------------------------------------ 배치
 
+    /// <summary>
+    /// 다시 짤 때 재사용하는 요소를 예전 부모에서 떼어 낸다.
+    /// WPF 는 한 요소가 부모를 하나만 가질 수 있어서, 안 떼고 새 칸에 넣으면 "이미 다른 요소의 논리 자식" 예외가 난다.
+    /// </summary>
+    public static T Free<T>(T e) where T : UIElement
+    {
+        var parent = (e as FrameworkElement)?.Parent ?? VisualTreeHelper.GetParent(e);
+        switch (parent)
+        {
+            case Panel p: p.Children.Remove(e); break;
+            case Decorator d when d.Child == e: d.Child = null; break;
+            case ContentControl c when c.Content == e: c.Content = null; break;
+            case ContentPresenter cp when cp.Content == e: cp.Content = null; break;
+            case System.Windows.Controls.Primitives.Popup pp when pp.Child == e: pp.Child = null; break;
+        }
+        return e;
+    }
+
+    /// <summary>Row/Col 이 간격을 더하기 전의 원래 여백 (다시 짤 때 간격이 계속 쌓이지 않게)</summary>
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, object> baseMargin = new();
+
     public static StackPanel Row(double gap, params UIElement?[] children) => Stack(Orientation.Horizontal, gap, children);
     public static StackPanel Col(double gap, params UIElement?[] children) => Stack(Orientation.Vertical, gap, children);
 
@@ -130,6 +153,12 @@ public static class K
         foreach (var c in children)
         {
             if (c == null) continue;
+            Free(c);
+            if (c is FrameworkElement f0 && gap > 0)
+            {
+                if (baseMargin.TryGetValue(f0, out var bm)) f0.Margin = (Thickness)bm;
+                else baseMargin.Add(f0, f0.Margin);
+            }
             if (!first && gap > 0 && c is FrameworkElement fe)
             {
                 var m = fe.Margin;
@@ -147,16 +176,16 @@ public static class K
         var d = new DockPanel { LastChildFill = true };
         if (left != null)
         {
-            DockPanel.SetDock(left, Dock.Left);
+            DockPanel.SetDock(Free(left), Dock.Left);
             d.Children.Add(left);
         }
         foreach (var r in right.Reverse())
         {
             if (r == null) continue;
-            DockPanel.SetDock(r, Dock.Right);
+            DockPanel.SetDock(Free(r), Dock.Right);
             d.Children.Add(r);
         }
-        d.Children.Add(fill);
+        d.Children.Add(Free(fill));
         return d;
     }
 
@@ -187,7 +216,7 @@ public static class K
 
     public static Border Box(UIElement? child, Color? bg = null, double radius = 0, Thickness? padding = null, Color? border = null, double borderWidth = 1) => new()
     {
-        Child = child,
+        Child = child == null ? null : Free(child),
         Background = bg is { } b ? Palette.B(b) : Brushes.Transparent,
         CornerRadius = new CornerRadius(radius),
         Padding = padding ?? new Thickness(0),
@@ -208,7 +237,7 @@ public static class K
         {
             if (r == null) continue;
             if (!first) s.Children.Add(new Border { Height = 1, Background = Palette.B(P.Border), Margin = new Thickness(16, 0, 0, 0) });
-            s.Children.Add(r);
+            s.Children.Add(Free(r));
             first = false;
         }
         return new Border { Child = s, Background = Palette.B(P.Tile), BorderBrush = Palette.B(P.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), ClipToBounds = true };
@@ -231,7 +260,7 @@ public static class K
     {
         var c = new Clickable
         {
-            Child = child,
+            Child = child == null ? null : Free(child),
             Background = bg is { } b ? Palette.B(b) : Brushes.Transparent,
             Hover = Palette.B(hover ?? (bg is { } b2 ? Palette.Mix(b2, P.Fg, 0.06) : Palette.WithAlpha(P.Muted, 0.9))),
             Pressed = Palette.B(Palette.Mix(hover ?? bg ?? P.Muted, P.Fg, 0.1)),
@@ -385,7 +414,7 @@ public static class K
 
     public static ScrollViewer Scroll(UIElement content, bool horizontal = false) => new()
     {
-        Content = content,
+        Content = Free(content),
         VerticalScrollBarVisibility = horizontal ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = horizontal ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
         PanningMode = PanningMode.VerticalOnly,
