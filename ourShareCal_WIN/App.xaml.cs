@@ -39,6 +39,12 @@ public partial class App : Application
 
         ApiClient.Instance.Unauthorized += () => Dispatcher.BeginInvoke(OnSessionExpired);
         Session.AuthChanged += () => Dispatcher.BeginInvoke(UpdateTrayMenu);
+        Session.AuthChanged += () => Dispatcher.BeginInvoke(() =>
+        {
+            if (Session.IsSignedIn) { if (!chatStarted) { chatStarted = true; ChatStore.Start(); } }
+            else { chatStarted = false; ChatStore.Stop(); }
+        });
+        ChatStore.Event += OnChatEvent;
 
         if (await Session.TryRestoreAsync())
         {
@@ -172,6 +178,19 @@ public partial class App : Application
         var old = tray.ContextMenuStrip;
         tray.ContextMenuStrip = menu;
         old?.Dispose();
+    }
+
+    bool chatStarted;
+
+    /// <summary>보고 있지 않은 대화방의 새 메시지 → 알림</summary>
+    void OnChatEvent(ChatEvent e)
+    {
+        if (e.Type != "message" || e.Message == null || e.Message.SenderId == Session.User?.Id) return;
+        var watching = ChatStore.ActiveRoomId == e.RoomId && main is { IsActive: true };
+        if (watching) return;
+        var room = ChatStore.Rooms.FirstOrDefault(r => r.Id == e.RoomId);
+        var preview = Session.S.PushPreview == false ? "새 메시지" : ChatStore.PreviewOf(e.Message);
+        Toast(room is { IsGroup: true } ? $"{room.Name} · {e.Message.SenderName}" : e.Message.SenderName ?? "대화", preview);
     }
 
     public void Toast(string title, string text)

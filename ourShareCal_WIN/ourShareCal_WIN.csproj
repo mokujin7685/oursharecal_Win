@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -29,6 +29,7 @@
   <ItemGroup>
     <Resource Include="Assets\app.png" />
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\content.json" />
     <!-- Pretendard (웹과 같은 글꼴): 가변 폰트를 굵기별 정적 폰트로 나눈 것 (fonttools varLib.instancer) -->
     <Resource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>

@@ -1,0 +1,22 @@
+param([string]$Out, [string]$Title = "우리 공유 달력")
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class W { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
+public struct RECT { public int L, T, R, B; } }
+"@
+$p = Get-Process OurShareCal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if (-not $p) { "no window"; exit 1 }
+$h = $p.MainWindowHandle
+[W]::SetForegroundWindow($h) | Out-Null
+Start-Sleep -Milliseconds 600
+$r = New-Object W+RECT
+[W]::DwmGetWindowAttribute($h, 9, [ref]$r, 16) | Out-Null
+$w = $r.R - $r.L; $hh = $r.B - $r.T
+$bmp = New-Object System.Drawing.Bitmap $w, $hh
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+$bmp.Save($Out)
+"$($p.MainWindowTitle) $w x $hh"

@@ -101,6 +101,8 @@ public class MainWindow : Window
     {
         var p = ThemeManager.Current;
         Background = Palette.B(p.Surface);
+        var scale = Math.Clamp(Session.S.FontScalePc ?? 1, 0.85, 1.4);
+        root.LayoutTransform = Math.Abs(scale - 1) < 0.01 ? Transform.Identity : new ScaleTransform(scale, scale);
         layout.Children.Clear();
         layout.ColumnDefinitions.Clear();
         var s = AppSettings.Current;

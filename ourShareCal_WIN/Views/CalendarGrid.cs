@@ -370,3 +370,47 @@ public class CalendarGrid : Grid
 
     static string Short(string? t) => string.IsNullOrEmpty(t) ? "" : t.StartsWith('0') && t.Length == 5 ? t[1..] : t;
 }
+/// <summary>한 주에 놓인 일정 조각 (막대 한 줄)</summary>
+public record WeekSegment(CalEvent Event, int StartCol, int EndCol, int Lane, bool ContinuesLeft, bool ContinuesRight);
+
+public static class Lanes
+{
+    /// <summary>
+    /// 한 주(weekStart ~ +6)의 일정을 줄(lane)에 배치한다.
+    ///   먼저 시작하는 것, 길게 이어지는 것, 종일인 것 순으로 위 줄부터 빈 곳에 넣는다.
+    /// </summary>
+    public static List<WeekSegment> Layout(IEnumerable<CalEvent> events, DateTime weekStart)
+    {
+        var ws = DateUtil.Ymd(weekStart);
+        var we = DateUtil.Ymd(weekStart.AddDays(6));
+        var items = events
+            .Where(e => string.CompareOrdinal(e.StartDate, we) <= 0 && string.CompareOrdinal(e.EndDate, ws) >= 0)
+            .Select(e =>
+            {
+                var s = string.CompareOrdinal(e.StartDate, ws) < 0 ? ws : e.StartDate;
+                var en = string.CompareOrdinal(e.EndDate, we) > 0 ? we : e.EndDate;
+                return (e, start: DateUtil.DiffDays(ws, s), end: DateUtil.DiffDays(ws, en));
+            })
+            .OrderBy(x => x.start)
+            .ThenByDescending(x => x.end - x.start)
+            .ThenByDescending(x => x.e.AllDay)
+            .ThenBy(x => x.e.StartTime ?? "", StringComparer.Ordinal)
+            .ThenBy(x => x.e.Id);
+
+        var laneEnds = new List<int>();
+        var result = new List<WeekSegment>();
+        foreach (var (e, start, end) in items)
+        {
+            int lane = laneEnds.FindIndex(last => last < start);
+            if (lane < 0)
+            {
+                lane = laneEnds.Count;
+                laneEnds.Add(end);
+            }
+            else laneEnds[lane] = end;
+            result.Add(new WeekSegment(e, start, end, lane,
+                string.CompareOrdinal(e.StartDate, ws) < 0, string.CompareOrdinal(e.EndDate, we) > 0));
+        }
+        return result;
+    }
+}
