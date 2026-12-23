@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         {
             await LoadRange();
             TodayToast();
+            if (Updater.IsInstalled) _ = AskAutoStart();
             weather = await Weather.GetAsync();
             RenderBento();
             DebugOpen(Environment.GetEnvironmentVariable("OURSHARECAL_DEBUG_OPEN"));
@@ -96,6 +97,21 @@ public partial class MainWindow : Window
     }
 
     void OnDataChanged() => _ = LoadRange();
+
+    /// <summary>설치 후 처음 한 번: Windows 시작할 때 자동으로 실행할지 묻는다 (설정 > 알림 · 시작에서 다시 바꿀 수 있음)</summary>
+    async Task AskAutoStart(bool force = false)
+    {
+        var s = AppSettings.Current;
+        if (!force && (s.AutoStartAsked || AutoStart.IsEnabled)) return;
+        s.AutoStartAsked = true;
+        s.Save();
+        var yes = await Dialogs.Confirm("PC 를 켤 때 자동으로 실행할까요?",
+            "켜 두면 Windows 를 시작할 때 트레이에서 조용히 시작해 바탕화면 위젯과 일정 알림을 바로 보여 줍니다.\n나중에 설정 > 알림 · 시작에서 바꿀 수 있습니다.",
+            "자동 실행", cancel: "안 함");
+        if (yes) AutoStart.Set(true);
+        if (force) return;
+        Dialogs.Snack(yes ? "Windows 시작할 때 자동으로 실행합니다" : "자동 실행하지 않습니다. 설정 > 알림 · 시작에서 켤 수 있어요");
+    }
 
     /// <summary>처음 열 때 오늘 남은 일정 알림 (웹 TodayToast.web.js): 오른쪽 위, '보기' / '오늘 하루 보지 않기'</summary>
     void TodayToast()
@@ -163,6 +179,7 @@ public partial class MainWindow : Window
             case "collapse": AppSettings.Current.PanelCollapsed = !AppSettings.Current.PanelCollapsed; Session.NotifySettingsChanged(); break;
             case "login": Hide(); new LoginWindow().Show(); break;
             case "selftest": _ = SelfTest(); break;
+            case "autostart": _ = AskAutoStart(true); break;
             case "month": MonthPicker.Show(grid.FocusMonth, (y, m) => grid.ShowMonth(y, m)); break;
         }
     }
@@ -240,10 +257,8 @@ public partial class MainWindow : Window
     {
         var header = AppSettings.Current.GreetingHeader;
         var name = Session.User?.Name;
-        var parts = greeting.Split("{name}");
-        var big = name != null
-            ? K.Runs(24, (parts[0], p.Fg, FontWeights.ExtraBold), (name, p.Fg, FontWeights.ExtraBold), (parts.Length > 1 ? parts[1] : "", p.Fg, FontWeights.ExtraBold))
-            : K.T("오늘도 좋은 하루 되세요", 24, p.Fg, FontWeights.ExtraBold);
+        // 한 덩어리 글자로 (인사말 끝의 ✨ 같은 이모지도 컬러로 나오게)
+        var big = K.T(name != null ? greeting.Replace("{name}", name) : "오늘도 좋은 하루 되세요", 24, p.Fg, FontWeights.ExtraBold);
         big.TextWrapping = TextWrapping.Wrap;
         big.MaxHeight = 64;
         var logo = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(10), Background = new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/app.png"))) };
@@ -315,6 +330,13 @@ public partial class MainWindow : Window
         var now = DateTime.Now;
         clockText = K.T(now.ToString("HH"), 44, t.Fg, FontWeights.ExtraBold);
         colonText = K.T(":", 44, t.Fg, FontWeights.ExtraBold);
+        // 숨 쉬듯: 1초 동안 천천히 옅어졌다가 1초 동안 다시 짙어진다 (뚝뚝 끊기는 깜박임 대신)
+        colonText.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.2, TimeSpan.FromSeconds(1))
+        {
+            AutoReverse = true,
+            RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+            EasingFunction = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut },
+        });
         var min = K.T(now.ToString("mm"), 44, t.Fg, FontWeights.ExtraBold);
         min.Tag = "min";
         var clockRow = K.Row(0, clockText, colonText, min);
@@ -334,7 +356,6 @@ public partial class MainWindow : Window
     {
         if (clockText == null || colonText == null) return;
         var now = DateTime.Now;
-        colonText.Opacity = now.Second % 2 == 0 ? 1 : 0.25;
         var m = now.ToString("HH:mm");
         if (m != lastMinute)
         {

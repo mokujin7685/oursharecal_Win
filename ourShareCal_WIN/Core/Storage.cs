@@ -84,6 +84,8 @@ public class AppSettings
     public string WeekStart { get; set; } = "sun";
     public bool ShowLunar { get; set; } = true;
     public bool StartMinimized { get; set; }
+    /// <summary>"Windows 시작할 때 실행할까요?" 를 이미 물어봤나 (한 번만 묻는다)</summary>
+    public bool AutoStartAsked { get; set; }
     public bool CloseToTray { get; set; } = true;
     public bool NotifyToast { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;

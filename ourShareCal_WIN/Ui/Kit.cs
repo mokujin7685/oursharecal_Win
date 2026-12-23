@@ -90,19 +90,34 @@ public static class K
 
     public static TextBlock T(string? text, double size = 14, Color? color = null, FontWeight? weight = null, bool wrap = false, int maxLines = 0)
     {
-        var t = new TextBlock
-        {
-            Text = text ?? "",
-            FontSize = size,
-            FontFamily = Font,
-            Foreground = Palette.B(color ?? P.Fg),
-            FontWeight = weight ?? FontWeights.Normal,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = wrap || maxLines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap,
-        };
+        // 이모지가 있으면 컬러로 그린다. WPF 기본 TextBlock 은 이모지를 흑백 윤곽으로만 그려서,
+        // 웹(브라우저)과 같은 Windows 컬러 이모지(Segoe UI Emoji)를 Emoji.Wpf 로 그린다
+        TextBlock t = HasEmoji(text) ? new Emoji.Wpf.TextBlock { Text = text! } : new TextBlock { Text = text ?? "" };
+        t.FontSize = size;
+        t.FontFamily = Font;
+        t.Foreground = Palette.B(color ?? P.Fg);
+        t.FontWeight = weight ?? FontWeights.Normal;
+        t.VerticalAlignment = VerticalAlignment.Center;
+        t.TextTrimming = TextTrimming.CharacterEllipsis;
+        t.TextWrapping = wrap || maxLines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap;
         if (maxLines > 1) t.MaxHeight = size * 1.45 * maxLines;
         return t;
+    }
+
+    /// <summary>이모지가 들어 있나: 서로게이트 쌍(대부분의 이모지), ⏰ ☀ ☁ ⛅ ❄ ⭐ 같은 기호 영역, 이모지 표시 선택자(FE0F)</summary>
+    public static bool HasEmoji(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return false;
+        foreach (var c in s)
+            if (char.IsSurrogate(c) || (c >= '⌀' && c <= '⏿') || (c >= '☀' && c <= '➿') || (c >= '⬀' && c <= '⯿') || c == '️') return true;
+        return false;
+    }
+
+    /// <summary>나중에 글자를 바꾸는 칸: 이모지면 컬러로 다시 그리게 Emoji.Wpf 쪽 Text 로 넣는다</summary>
+    public static void SetText(TextBlock t, string? text)
+    {
+        if (t is Emoji.Wpf.TextBlock e) e.Text = text ?? "";
+        else t.Text = text ?? "";
     }
 
     public static TextBlock Muted(string? text, double size = 13, bool wrap = false) => T(text, size, P.MutedFg, wrap: wrap);
