@@ -371,7 +371,67 @@ public static class SettingsModal
                 Choice("대화 글자 크기", null, [(13.0, "13"), (15.0, "15"), (17.0, "17"), (19.0, "19")], a.ChatFont, v => { a.ChatFont = v; SaveLocal(); }),
                 Choice("패널 위치", "Summary · 대화 · 알림 패널", [("left", "왼쪽"), ("right", "오른쪽")], a.PanelSide, v => { a.PanelSide = v; SaveLocal(); }),
                 K.ListRow("PanelsLeftRight", "패널 기본 너비", "패널 가장자리를 끌어서도 바꿀 수 있습니다", right: K.Button("기본 너비", () => { a.PanelWidth = 420; a.PanelCollapsed = false; SaveLocal(); }, "outline", height: 32, fontSize: 13)),
-                K.ListRow("PanelTop", "인사 칸 머리 색", "인사 칸을 따뜻한 종이색으로", right: K.Switch(a.GreetingHeader, v => { a.GreetingHeader = v; SaveLocal(); }))));
+                K.ListRow("PanelTop", "인사 칸 머리 색", "인사 칸을 따뜻한 종이색으로", right: K.Switch(a.GreetingHeader, v => { a.GreetingHeader = v; SaveLocal(); }))),
+            CalendarBgSection());
+    }
+
+    /// <summary>
+    /// 달력 배경 (계정에 저장 → 웹 · 휴대폰 앱 · Windows 앱, 웹 app/prefs/display.js 와 같음)
+    ///   모든 기기 같게: calendarBg 를 바꾼다 / 이 PC 만: calendarBgBy.pc 를 바꾼다 (false = 이 PC 만 배경 없음)
+    /// </summary>
+    static FrameworkElement CalendarBgSection()
+    {
+        var bg = Session.Background;
+        var own = Session.BgIsOwn;
+        var by = Session.S.CalendarBgBy is { } d ? new Dictionary<string, object?>(d.Select(kv => new KeyValuePair<string, object?>(kv.Key, kv.Value))) : [];
+        async Task Run(Func<Task> f)
+        {
+            try { await f(); }
+            catch (ApiException e) { await Dialogs.Alert("배경을 바꾸지 못했습니다", e.Message); }
+            catch (IOException e) { await Dialogs.Alert("사진을 읽지 못했습니다", e.Message); }
+            Render();
+        }
+        // 지금 범위에 배경 넣기 (null = 없음)
+        Task Put(CalendarBg? next)
+        {
+            object? v = next == null ? null : new { url = next.Url, dim = next.Dim };
+            if (!own) return Session.SaveSettingsPatchAsync(new() { ["calendarBg"] = v });
+            by[Session.BgDevice] = v ?? false;
+            return Session.SaveSettingsPatchAsync(new() { ["calendarBgBy"] = by });
+        }
+        Task Scope(bool device)
+        {
+            if (device) by[Session.BgDevice] = bg == null ? false : new { url = bg.Url, dim = bg.Dim }; // 지금 보이는 배경에서 시작
+            else by.Remove(Session.BgDevice);
+            return Session.SaveSettingsPatchAsync(new() { ["calendarBgBy"] = by });
+        }
+        async Task Pick()
+        {
+            var files = Uploads.PickImages(false);
+            if (files == null || files.Length == 0) return;
+            var url = await Uploads.Upload(files[0], "background");
+            await Put(new CalendarBg { Url = url, Dim = bg?.Dim ?? 0.35 });
+        }
+
+        // 미리보기: 달력 칸처럼 사진 + 덮개 + 글자
+        var preview = new Grid { Height = 150 };
+        if (bg != null)
+        {
+            preview.Children.Add(Img.Cover(bg.Url, double.NaN, 150, 14));
+            preview.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = Palette.B(P.Tile), Opacity = bg.Dim });
+            preview.Children.Add(K.T("12월 24일", 20, P.Fg, FontWeights.ExtraBold).Center());
+        }
+        else preview.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = Palette.B(P.Muted), Child = K.Muted("배경 없음", 14).Center() });
+
+        var buttons = K.Row(8,
+            K.Button(bg == null ? "사진 고르기" : "다른 사진", () => _ = Run(Pick), "default", "ImagePlus", 36, 13.5),
+            bg == null ? null : K.Button("배경 없애기", () => _ = Run(() => Put(null)), "outline", null, 36, 13.5));
+        return Section("달력 배경",
+            Choice("적용 범위", own ? "이 PC(Windows 앱)에만 따로 보이는 배경" : "웹 · 휴대폰 앱 · Windows 앱에 같은 배경. 사진은 화면 비율에 맞춰 꽉 차게 잘려 보입니다",
+                [(false, "모든 기기 같게"), (true, "이 PC 만")], own, v => _ = Run(() => Scope(v))),
+            K.Col(10, preview, buttons).M(16, 12, 16, 14),
+            bg == null ? null : Choice("글자가 잘 보이게 덮기", null, [(0.0, "안 가림"), (0.2, "약하게"), (0.35, "보통"), (0.55, "진하게")], Math.Round(bg.Dim, 2),
+                v => _ = Run(() => Put(new CalendarBg { Url = bg.Url, Dim = v }))));
     }
 
     // ------------------------------------------------------------ 알림 · 시작

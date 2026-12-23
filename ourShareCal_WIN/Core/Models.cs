@@ -34,6 +34,17 @@ public class UserUiSettings
     public string? TodoIcon { get; set; }
     public string? PatchSeen { get; set; }
     public double? FontScalePc { get; set; }
+    /// <summary>달력 배경 (모든 기기 공통). null = 없음</summary>
+    public CalendarBg? CalendarBg { get; set; }
+    /// <summary>기기별 달력 배경 { pc?, web?, app? }: 키 없음 = 공통, false = 그 기기는 없음, { url, dim } = 따로 고른 배경</summary>
+    public Dictionary<string, System.Text.Json.JsonElement>? CalendarBgBy { get; set; }
+}
+
+/// <summary>달력 배경 사진: 칸을 꽉 채우게(가운데 기준으로 잘라) 그리고, 위에 칸 색을 Dim(0~0.8) 만큼 덮어 글자가 잘 보이게 한다 (웹과 같음)</summary>
+public class CalendarBg
+{
+    public string Url { get; set; } = "";
+    public double Dim { get; set; } = 0.35;
 }
 
 public class Comment

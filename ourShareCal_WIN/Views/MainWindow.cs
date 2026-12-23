@@ -180,6 +180,12 @@ public partial class MainWindow : Window
             case "login": Hide(); new LoginWindow().Show(); break;
             case "selftest": _ = SelfTest(); break;
             case "autostart": _ = AskAutoStart(true); break;
+            // 달력 배경 그리기 확인 (계정에 저장하지 않고 이 실행에서만)
+            case "bgpreview":
+                Session.S.CalendarBg = new CalendarBg { Url = "https://oursharecal.xyz/patch-notes/1.26.12.12-pc-weather.png", Dim = 0.35 };
+                Session.NotifySettingsChanged();
+                if (parts.Length > 1) Nav.Settings(parts[1]);
+                break;
             case "month": MonthPicker.Show(grid.FocusMonth, (y, m) => grid.ShowMonth(y, m)); break;
         }
     }
@@ -465,10 +471,29 @@ public partial class MainWindow : Window
         grid.Render();
         calendarTile.Child = dock;
         calendarTile.Background = Palette.B(p.Tile);
+        _ = ApplyCalendarBackground(p);
         calendarTile.BorderBrush = Palette.B(p.Border);
         calendarTile.BorderThickness = new Thickness(1);
         calendarTile.CornerRadius = new CornerRadius(24);
         calendarTile.Padding = new Thickness(16, 14, 16, 8);
+    }
+
+    /// <summary>
+    /// 달력 배경 (설정 > 화면 > 달력 배경, 웹과 같음): 사진을 칸에 꽉 차게(가운데 기준으로 잘라) 깔고 칸 색을 Dim 만큼 덮는다.
+    /// 사진과 덮개를 한 그림(DrawingBrush)으로 묶어 칸의 둥근 모서리 안에 같이 잘리게 한다.
+    /// </summary>
+    async Task ApplyCalendarBackground(Palette p)
+    {
+        var bg = Session.Background;
+        if (bg == null || bg.Url == "") return;
+        var img = await Img.Load(bg.Url);
+        if (img == null || Session.Background?.Url != bg.Url || ThemeManager.Current != p) return;
+        var rect = new Rect(0, 0, img.PixelWidth, img.PixelHeight);
+        var group = new DrawingGroup();
+        group.Children.Add(new ImageDrawing(img, rect));
+        if (bg.Dim > 0) group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromArgb((byte)Math.Round(bg.Dim * 255), p.Tile.R, p.Tile.G, p.Tile.B)), null, new RectangleGeometry(rect)));
+        group.Freeze();
+        calendarTile.Background = new DrawingBrush(group) { Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center };
     }
 
     void RenderCalendarHeader()

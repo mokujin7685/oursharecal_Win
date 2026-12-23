@@ -35,7 +35,7 @@ public static class Uploads
 
     public static async Task<string> Upload(string path, string kind)
     {
-        var bytes = Shrink(await File.ReadAllBytesAsync(path), kind == "avatar" ? 512 : 1600);
+        var bytes = Shrink(await File.ReadAllBytesAsync(path), kind == "avatar" ? 512 : kind == "background" ? 2400 : 1600);
         var r = await ApiClient.Instance.PostJ("/uploads", new { kind, type = "image/jpeg", data = Convert.ToBase64String(bytes) });
         return r.GetProperty("url").GetString()!;
     }

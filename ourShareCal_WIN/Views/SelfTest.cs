@@ -104,6 +104,7 @@ public partial class MainWindow
             var back = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json, Json.Pretty)!;
             if (!double.IsNaN(back.Widgets[0].Left)) throw new Exception("NaN 이 안 돌아옴");
         }));
+        await Step("달력 배경: 이 PC 만 올리기 → 저장 → 서버 값 확인 → 되돌리기 → 사진 삭제 확인", BackgroundRoundTrip);
         await Step("하루 보기", () => Do(() => Nav.OpenDay(grid.Selected)));
         await Task.Delay(800);
         CloseAll();
@@ -118,6 +119,40 @@ public partial class MainWindow
 
         File.AppendAllText(log, $"[{DateTime.Now:HH:mm:ss}] 끝: {steps}단계, 실패 {fails}\n");
         Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// 달력 배경 왕복 확인. 이 PC 의 기기별 배경(calendarBgBy.pc)만 쓰고, 끝나면 원래 값으로 되돌린다
+    /// (다른 기기·공통 배경은 건드리지 않음). 되돌린 뒤 서버가 안 쓰는 사진을 지웠는지도 본다.
+    /// </summary>
+    static async Task BackgroundRoundTrip()
+    {
+        var before = Session.S.CalendarBgBy is { } d ? new Dictionary<string, object?>(d.Select(kv => new KeyValuePair<string, object?>(kv.Key, kv.Value))) : [];
+        // 작은 그라데이션 JPEG
+        var v = new DrawingVisual();
+        using (var dc = v.RenderOpen()) dc.DrawRectangle(new LinearGradientBrush(Colors.SkyBlue, Colors.Pink, 45), null, new Rect(0, 0, 160, 100));
+        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(160, 100, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(v);
+        var enc = new System.Windows.Media.Imaging.JpegBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+        var path = Path.Combine(Path.GetTempPath(), "oursharecal-bgtest.jpg");
+        using (var f = File.Create(path)) enc.Save(f);
+        var url = await Uploads.Upload(path, "background");
+        File.Delete(path);
+        try
+        {
+            var with = new Dictionary<string, object?>(before) { [Session.BgDevice] = new { url, dim = 0.3 } };
+            await Session.SaveSettingsPatchAsync(new() { ["calendarBgBy"] = with });
+            if (Session.Background?.Url != url || Session.Background.Dim != 0.3) throw new Exception($"서버 값이 다름: {Session.Background?.Url} {Session.Background?.Dim}");
+            if (!Session.BgIsOwn) throw new Exception("이 PC 만 배경으로 안 잡힘");
+        }
+        finally
+        {
+            await Session.SaveSettingsPatchAsync(new() { ["calendarBgBy"] = before });
+        }
+        await Task.Delay(1500);
+        try { await ApiClient.Instance.GetBytesAsync(url); throw new Exception("되돌린 뒤에도 사진이 남아 있음"); }
+        catch (ApiException) { }
     }
 
     /// <summary>맨 위 모달 안의 누를 수 있는 것(칩·스위치·색 등)을 하나씩 누르고, 콤보 상자 값을 바꿔 본다</summary>
